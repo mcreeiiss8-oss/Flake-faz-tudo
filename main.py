@@ -521,4 +521,417 @@ async def configurar_tudo(interaction: discord.Interaction):
     await c_bancos.send(
         embed=emb_base(
             "BANCOS E CHAVE PIX OFICIAL",
-            formatar_pix
+            formatar_pix_box(),
+            cor=discord.Color.teal(),
+        )
+    )
+    await c_como_jogar.send(
+        embed=emb_base(
+            "COMO JOGAR OS APOSTADOS",
+            (
+                "1. Escolha a modalidade (**1x1**, **2x2**, **3x3** ou **4x4**) e plataforma (**Mobile**, **Emulador** ou **Misto**).\n"
+                "2. Entre na fila e aguarde completar.\n"
+                "3. Siga as instrucoes do mediador, envie o Pix quando solicitado e respeite as regras."
+            ),
+            cor=discord.Color.blurple(),
+        )
+    )
+
+    cat_regras = await get_or_cat("REGRAS GERAIS")
+    c_regras = await get_or_txt(cat_regras, "regras")
+    c_regras_x1 = await get_or_txt(cat_regras, "regras-x1")
+    await c_regras.send(
+        embed=emb_base(
+            "REGRAS GERAIS DO SERVIDOR",
+            (
+                "• Respeito obrigatorio entre jogadores, mediadores, analistas e staff.\n"
+                "• Proibido flood, spam, divulgacao sem permissao ou fraude no Pix.\n"
+                "• Decisao da mediacao e analise deve ser respeitada."
+            ),
+            cor=discord.Color.red(),
+        )
+    )
+    await c_regras_x1.send(
+        embed=emb_base(
+            "REGRAS DE X1 / APOSTADOS",
+            (
+                "• Combinacoes e regras da sala devem ser confirmadas antes do inicio.\n"
+                "• Em caso de suspeita, chame a analise imediatamente.\n"
+                "• Tentativa de golpe ou desistencia apos inicio gera punicao/blacklist."
+            ),
+            cor=discord.Color.orange(),
+        )
+    )
+
+    cat_eventos = await get_or_cat("EVENTOS")
+    await get_or_txt(cat_eventos, "regras-eventos")
+    await get_or_txt(cat_eventos, "pagamentos")
+
+    cat_ranking = await get_or_cat("RANKING")
+    await get_or_txt(cat_ranking, "loja-coins")
+    await get_or_txt(cat_ranking, "ranking")
+
+    cat_med = await get_or_cat("MEDIACAO")
+    await get_or_txt(cat_med, "regras-mediador")
+    await get_or_txt(cat_med, "fila-mediadores")
+    await get_or_txt(cat_med, "mediadores")
+    await get_or_vc(cat_med, "Call mediador")
+    await get_or_vc(cat_med, "CALL REUNIAO")
+
+    cat_an = await get_or_cat("ANALISE")
+    await get_or_txt(cat_an, "regras-analise")
+    await get_or_txt(cat_an, "exposed")
+    await get_or_txt(cat_an, "blacklist")
+    await get_or_vc(cat_an, "Call analista")
+
+    cat_rec = await get_or_cat("RECRUTAMENTO")
+    for nome_rec in [
+        "seja-adm",
+        "seja-aux",
+        "seja-analista",
+        "seja-influencer",
+    ]:
+      await get_or_txt(cat_rec, nome_rec)
+
+    cat_inv = await get_or_cat("INVITES")
+    await get_or_txt(cat_inv, "regras-invites")
+    await get_or_txt(cat_inv, "invites")
+
+    cat_sup = await get_or_cat("SUPORTE")
+    c_ticket = await get_or_txt(cat_sup, "ticket")
+    await get_or_txt(cat_sup, "suporte")
+    await get_or_txt(cat_sup, "reembolso")
+    await get_or_vc(cat_sup, "Call SUP")
+
+    await c_ticket.send(
+        embed=emb_base(
+            "CENTRAL DE TICKETS",
+            "Abra um ticket abaixo para suporte, reembolso ou analise/denuncia.",
+            cor=discord.Color.blurple(),
+        ),
+        view=PainelTicketView(),
+    )
+
+    for plat_nome, sufixo in [
+        ("MOBILE", "mobile"),
+        ("EMU", "emu"),
+        ("MISTO", "misto"),
+    ]:
+      cat_f = await get_or_cat(plat_nome)
+      modos = [("1x1", 2), ("2x2", 4), ("3x3", 6), ("4x4", 8)]
+      if sufixo == "misto":
+        modos = [("2x2", 4), ("3x3", 6), ("4x4", 8)]
+      for modo, lim in modos:
+        ch = await get_or_txt(cat_f, f"{modo}-{sufixo}")
+        chave = f"{modo}-{sufixo}"
+        fv = FilaView(chave=chave, limite=lim)
+        await ch.send(embed=fv.embed_fila(), view=fv)
+
+    cat_logs = await get_or_cat("LOGS DE CONTROLE")
+    c_log_geral = await get_or_txt(cat_logs, "log-geral")
+    await get_or_txt(cat_logs, "log-filas")
+    await get_or_txt(cat_logs, "log-ticket")
+    await get_or_txt(cat_logs, "log-black")
+
+    config_data["log_channel_id"] = c_log_geral.id
+    save_config(config_data)
+
+    await interaction.followup.send(
+        embed=emb_base(
+            "CONFIGURACAO CONCLUIDA!",
+            (
+                f"Estrutura e paineis configurados com sucesso (`{criados}` novos itens criados).\n"
+                f"Canal de logs definido em {c_log_geral.mention}."
+            ),
+            cor=discord.Color.green(),
+        )
+    )
+  except discord.Forbidden:
+    await interaction.followup.send(
+        "Sem permissao suficiente para criar categorias/canais. Verifique se o cargo do Flack tem **Administrador** e esta acima dos canais."
+    )
+  except Exception as e:
+    await interaction.followup.send(f"Erro durante a configuracao: `{e}`")
+
+
+@bot.tree.command(
+    name="set_pix",
+    description="Configura a chave Pix, titular e observacao exibidos no servidor",
+)
+@app_commands.checks.has_permissions(administrator=True)
+async def set_pix(
+    interaction: discord.Interaction,
+    chave: str,
+    titular: str = "Organizacao Oficial",
+    info: str = "Envie o comprovante no ticket ou fila",
+):
+  config_data["pix_chave"] = chave
+  config_data["pix_titular"] = titular
+  config_data["pix_banco"] = info
+  save_config(config_data)
+  await interaction.response.send_message(
+      embed=emb_base(
+          "PIX ATUALIZADO COM SUCESSO",
+          formatar_pix_box(),
+          cor=discord.Color.teal(),
+      ),
+      ephemeral=True,
+  )
+
+
+@bot.tree.command(
+    name="set_tabela",
+    description="Atualiza a tabela de valores de uma modalidade (1x1, 2x2, 3x3, 4x4)",
+)
+@app_commands.checks.has_permissions(administrator=True)
+@app_commands.choices(
+    modo=[
+        app_commands.Choice(name="1x1", value="1x1"),
+        app_commands.Choice(name="2x2", value="2x2"),
+        app_commands.Choice(name="3x3", value="3x3"),
+        app_commands.Choice(name="4x4", value="4x4"),
+    ]
+)
+async def set_tabela(
+    interaction: discord.Interaction,
+    modo: app_commands.Choice[str],
+    descricao_valor: str,
+):
+  config_data["tabela_valores"][modo.value] = descricao_valor
+  save_config(config_data)
+  await interaction.response.send_message(
+      embed=emb_base(
+          "TABELA ATUALIZADA",
+          formatar_tabela_valores(),
+          cor=discord.Color.gold(),
+      ),
+      ephemeral=True,
+  )
+
+
+@bot.tree.command(
+    name="tabela_valores",
+    description="Exibe a tabela completa de valores e o Pix atual",
+)
+async def tabela_valores(interaction: discord.Interaction):
+  await interaction.response.send_message(
+      embed=emb_base(
+          "TABELA DE VALORES & PIX",
+          f"{formatar_tabela_valores()}\n{formatar_pix_box()}",
+          cor=discord.Color.gold(),
+      )
+  )
+
+
+@bot.tree.command(
+    name="mediador",
+    description="Envia chamado oficial de mediacao com dados do Pix",
+)
+@app_commands.checks.has_permissions(manage_channels=True)
+async def mediador_cmd(
+    interaction: discord.Interaction,
+    modalidade: str,
+    observacao: str = "Aguardando confirmacao de todos os jogadores.",
+):
+  emb = emb_base(
+      f"MEDIACAO INICIADA • {modalidade.upper()}",
+      (
+          f"**Mediador:** {interaction.user.mention}\n"
+          f"**Status:** `{observacao}`\n\n"
+          f"{formatar_pix_box()}"
+      ),
+      cor=discord.Color.green(),
+      topo="FLACK MEDIACAO",
+  )
+  await interaction.channel.send(embed=emb)
+  await interaction.response.send_message(
+      "Chamado de mediacao enviado.", ephemeral=True
+  )
+
+
+@bot.tree.command(
+    name="analise",
+    description="Abre ficha de analise / SS com botoes de veredito",
+)
+@app_commands.checks.has_permissions(manage_messages=True)
+async def analise_cmd(
+    interaction: discord.Interaction,
+    jogador: discord.Member,
+    motivo: str,
+):
+  emb = emb_base(
+      "FICHA DE ANALISE / SS",
+      (
+          f"**Jogador:** {jogador.mention} (`{jogador.id}`)\n"
+          f"**Analista:** {interaction.user.mention}\n"
+          f"**Motivo:** {motivo}"
+      ),
+      cor=discord.Color.orange(),
+      topo="FLACK ANALISE",
+  )
+  await interaction.channel.send(embed=emb, view=AnaliseStatusView())
+  await interaction.response.send_message(
+      "Ficha de analise enviada.", ephemeral=True
+  )
+
+
+@bot.tree.command(
+    name="ticket_painel", description="Envia o painel de tickets com botoes"
+)
+@app_commands.checks.has_permissions(administrator=True)
+async def ticket_painel(interaction: discord.Interaction):
+  await interaction.channel.send(
+      embed=emb_base(
+          "CENTRAL DE ATENDIMENTO",
+          "Clique na opcao desejada para abrir seu atendimento privado.",
+          cor=discord.Color.blurple(),
+      ),
+      view=PainelTicketView(),
+  )
+  await interaction.response.send_message("Painel enviado.", ephemeral=True)
+
+
+@bot.tree.command(
+    name="fila_painel", description="Cria um painel de fila interativo"
+)
+@app_commands.checks.has_permissions(manage_channels=True)
+@app_commands.choices(
+    modalidade=[
+        app_commands.Choice(name="1x1", value="1x1"),
+        app_commands.Choice(name="2x2", value="2x2"),
+        app_commands.Choice(name="3x3", value="3x3"),
+        app_commands.Choice(name="4x4", value="4x4"),
+    ],
+    plataforma=[
+        app_commands.Choice(name="Mobile", value="mobile"),
+        app_commands.Choice(name="Emulador", value="emu"),
+        app_commands.Choice(name="Misto", value="misto"),
+    ],
+)
+async def fila_painel(
+    interaction: discord.Interaction,
+    modalidade: app_commands.Choice[str],
+    plataforma: app_commands.Choice[str],
+):
+  limites = {"1x1": 2, "2x2": 4, "3x3": 6, "4x4": 8}
+  chave = f"{modalidade.value}-{plataforma.value}"
+  fv = FilaView(chave=chave, limite=limites[modalidade.value])
+  await interaction.channel.send(embed=fv.embed_fila(), view=fv)
+  await interaction.response.send_message(
+      f"Fila `{chave}` criada.", ephemeral=True
+  )
+
+
+@bot.tree.command(name="anuncio", description="Publica um anuncio formatado")
+@app_commands.checks.has_permissions(manage_messages=True)
+async def anuncio_cmd(
+    interaction: discord.Interaction, titulo: str, mensagem: str
+):
+  await interaction.channel.send(
+      embed=emb_base(
+          titulo.upper(),
+          mensagem.replace("\\n", "\n"),
+          cor=discord.Color.from_rgb(120, 40, 220),
+          topo=f"AVISO • {interaction.user.display_name.upper()}",
+      )
+  )
+  await interaction.response.send_message("Anuncio enviado.", ephemeral=True)
+
+
+@bot.tree.command(name="clear", description="Apaga mensagens do canal")
+@app_commands.checks.has_permissions(manage_messages=True)
+async def clear_cmd(interaction: discord.Interaction, quantidade: int):
+  if quantidade < 1 or quantidade > 100:
+    await interaction.response.send_message(
+        "Informe um valor entre 1 e 100.", ephemeral=True
+    )
+    return
+  await interaction.response.defer(ephemeral=True)
+  apagadas = await interaction.channel.purge(limit=quantidade)
+  await interaction.followup.send(
+      f"{len(apagadas)} mensagem(ns) removida(s).", ephemeral=True
+  )
+
+
+@bot.tree.command(name="lock", description="Tranca o canal atual")
+@app_commands.checks.has_permissions(manage_channels=True)
+async def lock_cmd(interaction: discord.Interaction):
+  await interaction.channel.set_permissions(
+      interaction.guild.default_role, send_messages=False
+  )
+  await interaction.response.send_message("Canal trancado.")
+
+
+@bot.tree.command(name="unlock", description="Destranca o canal atual")
+@app_commands.checks.has_permissions(manage_channels=True)
+async def unlock_cmd(interaction: discord.Interaction):
+  await interaction.channel.set_permissions(
+      interaction.guild.default_role, send_messages=True
+  )
+  await interaction.response.send_message("Canal destrancado.")
+
+
+@bot.tree.command(name="mute", description="Aplica castigo temporario")
+@app_commands.checks.has_permissions(moderate_members=True)
+async def mute_cmd(
+    interaction: discord.Interaction,
+    membro: discord.Member,
+    minutos: int,
+    motivo: str = "Sem motivo",
+):
+  await membro.timeout(
+      datetime.timedelta(minutes=minutos), reason=motivo
+  )
+  await interaction.response.send_message(
+      f"{membro.mention} mutado por `{minutos} min`. Motivo: {motivo}"
+  )
+
+
+@bot.tree.command(name="kick", description="Expulsa um membro")
+@app_commands.checks.has_permissions(kick_members=True)
+async def kick_cmd(
+    interaction: discord.Interaction,
+    membro: discord.Member,
+    motivo: str = "Sem motivo",
+):
+  await membro.kick(reason=motivo)
+  await interaction.response.send_message(
+      f"{membro.mention} expulso. Motivo: {motivo}"
+  )
+
+
+@bot.tree.command(name="ban", description="Bane um membro")
+@app_commands.checks.has_permissions(ban_members=True)
+async def ban_cmd(
+    interaction: discord.Interaction,
+    membro: discord.Member,
+    motivo: str = "Sem motivo",
+):
+  await membro.ban(reason=motivo)
+  await interaction.response.send_message(
+      f"{membro.mention} banido. Motivo: {motivo}"
+  )
+
+
+@bot.tree.error
+async def on_app_command_error(
+    interaction: discord.Interaction, error: app_commands.AppCommandError
+):
+  msg = (
+      "Sem permissao para usar este comando."
+      if isinstance(error, app_commands.MissingPermissions)
+      else f"Erro: `{error}`"
+  )
+  if interaction.response.is_done():
+    await interaction.followup.send(msg, ephemeral=True)
+  else:
+    await interaction.response.send_message(msg, ephemeral=True)
+
+
+TOKEN = os.getenv("TOKEN_FLACK") or os.getenv("DISCORD_TOKEN")
+if not TOKEN:
+  raise RuntimeError(
+      "Variavel TOKEN_FLACK (ou DISCORD_TOKEN) nao encontrada no ambiente."
+  )
+
+bot.run(TOKEN)
