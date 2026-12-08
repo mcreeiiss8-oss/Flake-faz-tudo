@@ -8,13 +8,12 @@ from discord import app_commands
 from discord.ext import commands
 from flask import Flask
 
-# --- Servidor Web para manter vivo no Render ---
 web_app = Flask(__name__)
 
 
 @web_app.route("/")
 def home():
-  return "Flack Faz Tudo - Online e Ativo!", 200
+  return "Flack Faz Tudo online!", 200
 
 
 def iniciar_web():
@@ -24,7 +23,6 @@ def iniciar_web():
 
 threading.Thread(target=iniciar_web, daemon=True).start()
 
-# --- Configuracao do Bot ---
 intents = discord.Intents.all()
 bot = commands.Bot(command_prefix="!", intents=intents)
 
@@ -136,9 +134,6 @@ async def sincronizar_comandos(guild_id: int | None = GUILD_ID) -> int:
     return len(synced)
   synced = await bot.tree.sync()
   return len(synced)
-
-
-# --- Views Interativas ---
 
 
 class TicketAcoesView(discord.ui.View):
@@ -427,9 +422,6 @@ class AnaliseStatusView(discord.ui.View):
     )
 
 
-# --- Eventos e Comandos ---
-
-
 @bot.event
 async def on_ready():
   bot.add_view(PainelTicketView())
@@ -512,7 +504,6 @@ async def configurar_tudo(interaction: discord.Interaction):
     return await guild.create_voice_channel(name=nome, category=cat)
 
   try:
-    # 1. Inicio / Apostas
     cat_apostas = await get_or_cat("APOSTAS & INFO")
     await get_or_txt(cat_apostas, "apostas")
     c_bancos = await get_or_txt(cat_apostas, "bancos")
@@ -530,51 +521,4 @@ async def configurar_tudo(interaction: discord.Interaction):
     await c_bancos.send(
         embed=emb_base(
             "BANCOS E CHAVE PIX OFICIAL",
-            formatar_pix_box(),
-            cor=discord.Color.teal(),
-        )
-    )
-    await c_como_jogar.send(
-        embed=emb_base(
-            "COMO JOGAR OS APOSTADOS",
-            (
-                "1. Escolha a modalidade (**1x1**, **2x2**, **3x3** ou **4x4**) e plataforma (**Mobile**, **Emulador** ou **Misto**).\n"
-                "2. Entre na fila e aguarde completar.\n"
-                "3. Siga as instrucoes do mediador, envie o Pix quando solicitado e respeite as regras."
-            ),
-            cor=discord.Color.blurple(),
-        )
-    )
-
-    # 2. Regras & Eventos
-    cat_regras = await get_or_cat("REGRAS GERAIS")
-    c_regras = await get_or_txt(cat_regras, "regras")
-    c_regras_x1 = await get_or_txt(cat_regras, "regras-x1")
-    await c_regras.send(
-        embed=emb_base(
-            "REGRAS GERAIS DO SERVIDOR",
-            (
-                "• Respeito obrigatorio entre jogadores, mediadores, analistas e staff.\n"
-                "• Proibido flood, spam, divulgacao sem permissao ou fraude no Pix.\n"
-                "• Decisao da mediacao e analise deve ser respeitada."
-            ),
-            cor=discord.Color.red(),
-        )
-    )
-    await c_regras_x1.send(
-        embed=emb_base(
-            "REGRAS DE X1 / APOSTADOS",
-            (
-                "• Combinacoes e regras da sala devem ser confirmadas antes do inicio.\n"
-                "• Em caso de suspeita, chame a analise imediatamente.\n"
-                "• Tentativa de golpe ou desistencia apos inicio gera punicao/blacklist."
-            ),
-            cor=discord.Color.orange(),
-        )
-    )
-
-    cat_eventos = await get_or_cat("EVENTOS")
-    await get_or_txt(cat_eventos, "regras-eventos")
-    await get_or_txt(cat_eventos, "pagamentos")
-
-    cat_ranking = await get_or_cat("
+            formatar_pix
